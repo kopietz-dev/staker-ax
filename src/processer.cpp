@@ -1,5 +1,6 @@
 
 #include "../include/processer.h"
+#include "../include/srpr.h"
 #include "utils.h"
 #include <algorithm>
 #include <array>
@@ -22,7 +23,7 @@ evaluateSharpness(const std::vector<cv::cuda::GpuMat> &batch) {
   CV_Assert(batch[0].type() == CV_32F);
 
   auto sobelX = cv::cuda::createSobelFilter(CV_32F, CV_32F, 1, 0, 3);
-  auto sobelY = cv::cuda::createSobelFilter(CV_32F, CV_32F, 1, 0, 3);
+  auto sobelY = cv::cuda::createSobelFilter(CV_32F, CV_32F, 0, 1, 3);
 
   std::array<cv::cuda::Stream, streamCount> streams;
 
@@ -139,10 +140,10 @@ findSubpixelShifts(const std::vector<cv::cuda::GpuMat> &batch,
 
     cv::cuda::mulSpectrums(ft[i], referenceFT, buffer[i], 0, true, stream);
 
+    // TODO: the gaussian filter, is apllied incorrectly, because the assumption
+    // that the DC freq is at the center is untrue in this case
     // apply hi and lo pass filter
-    // std::println("type {} ?= {}", ft[i].type(),
-    // complexGaussianFilter.type()); std::println("size {} ?= {}",
-    // ft[i].size().width, complexGaussianFilter.size().width);
+
     cv::cuda::multiply(ft[i], complexGaussianFilter, ft[i], 1, CV_32F, stream);
 
     cv::cuda::split(buffer[i], planes[i].data(), stream);
@@ -170,26 +171,20 @@ findSubpixelShifts(const std::vector<cv::cuda::GpuMat> &batch,
 
   std::vector<cv::Point2d> maxLocations;
 
-  // get coarse peak location on cpu
-  for (int i = 0; i < n; i++) {
-    cv::Mat locCPU;
-    locs[i].download(locCPU);
-    int maxIndex = locCPU.at<int>(1, 0);
-
-    maxLocations.emplace_back(maxIndex % imgWidth, maxIndex / imgWidth);
-  }
-
   std::vector<cv::Size> upscaledSize;
 
   for (int i = 0; i < n; i++) {
-    // this takes millenia to run (bottleneck)
-    cv::Mat correlationSurface;
-    buffer2[i].download(correlationSurface);
+    refineCrossCorelation(buffer2[i], locs[i], streams[i % streamCount]);
+  }
 
-    // TODO: this must be on GPU (too slow)
-    cv::Point2f max = findMaximum(correlationSurface, maxLocations[i]);
+  for (cv::cuda::Stream &stream : streams)
+    stream.waitForCompletion();
 
-    maxLocations[i] = max;
+  for (int i = 0; i < n; i++) {
+    cv::Point2f refined;
+
+    locs[i]
+    cv::Mat refinedMat;
 
     if (maxLocations[i].x >= batch[i].cols / 2)
       maxLocations[i].x -= batch[i].cols;

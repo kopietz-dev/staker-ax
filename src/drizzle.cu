@@ -30,7 +30,8 @@ __global__ void drizzleKernel(cv::cuda::PtrStepSz<float> src,
 
   for (int i = p0rx; i < p1rx; i++) {
     const float p0lx = max(static_cast<float>(i), originx - halfPixsize);
-    const float p1lx = min(static_cast<float>(i), originx + halfPixsize);
+    const float p1lx = min(static_cast<float>(i)+1, originx + halfPixsize);
+
     const float localWidth = (p1lx - p0lx);
 
     for (int j = p0ry; j < p1ry; j++) {
@@ -40,7 +41,7 @@ __global__ void drizzleKernel(cv::cuda::PtrStepSz<float> src,
         continue;
 
       const float p0ly = max(static_cast<float>(j), originy - halfPixsize);
-      const float p1ly = min(static_cast<float>(j), originy + halfPixsize);
+      const float p1ly = min(static_cast<float>(j)+1, originy + halfPixsize);
 
       const float localHeight = (p1ly - p0ly);
 

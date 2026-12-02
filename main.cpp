@@ -63,18 +63,17 @@ int main() {
   // TODO: make zoom_dft work with cuda output (compressed output)
   // TODO: add frequency weighting (high freq, SNR taper or alternatively add
   // filter based on known camera params (noise)
+  // TODO: optimise drizzle kernel launch (can be batched)
+  // shift stays on the gpu
+  // came up with better name for the refinement method
+  // TODO: the opencv does not allow batching, as the cv::cuda was just the
+  // replacement for the normal cv:: functions, so the next step is to write
+  // necessary cuda kernels
   auto batch = loadBatch("/home/kopietz/moon3");
 
+  std::cout << "find shifts\n";
   auto shifts = findSubpixelShifts(batch, batch[0]);
-
-  std::vector<cv::cuda::GpuMat> shifted(batch.size());
-
-  for (int i = 0; i < batch.size(); i++) {
-    shiftImg(batch[i], shifted[i], shifts[i]);
-  }
-
-  cv::cuda::GpuMat stacked = stackSimple(shifted);
-  shifts = findSubpixelShifts(batch, stacked);
+  std::cout << "f\n";
 
   int scale = 2;
 
